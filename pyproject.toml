@@ -10,4 +10,5 @@ dependencies = [
     "pillow>=12.0.0",
     "pyqt5>=5.15.11",
     "ultralytics>=8.3.235",
+    "zhtelecode>=0.1.0",
 ]

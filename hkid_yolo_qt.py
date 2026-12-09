@@ -28,6 +28,7 @@ from PyQt5.QtCore import Qt
 from ultralytics import YOLO
 from PIL import Image, ImageDraw
 from paddleocr import PaddleOCR
+import zhtelecode
 os.environ["DISABLE_MODEL_SOURCE_CHECK"] = "True"
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -141,6 +142,63 @@ def normalize_chinese_name(value: str) -> str:
     v = to_halfwidth(value)
     v = re.sub(r"\s+", "", v)
     return v
+
+
+def chinese_commercial_code_candidates(value: str) -> list[list[str]] | None:
+    candidates = []
+    for encoding in ("mainland", "taiwan"):
+        try:
+            codes = zhtelecode.to_telecode(value, encoding=encoding)
+        except LookupError:
+            continue
+        if codes not in candidates:
+            candidates.append(codes)
+    return candidates or None
+
+
+def to_chinese_commercial_code(value: str) -> str:
+    candidates = chinese_commercial_code_candidates(value)
+    if candidates is None:
+        return "無法轉換（電碼表未收錄姓名中的字元）"
+    if len(candidates) > 1:
+        return "碼表版本有歧義，將以卡面電碼核對"
+    return " ".join(candidates[0])
+
+
+def parse_chinese_commercial_codes(
+    value: str, expected_count: int
+) -> list[str] | None:
+    normalized = to_halfwidth(value).translate(
+        str.maketrans({"O": "0", "o": "0", "I": "1", "l": "1", "|": "1"})
+    )
+    digits = re.sub(r"[^0-9]", "", normalized)
+    if len(digits) != expected_count * 4:
+        return None
+    return [digits[i:i + 4] for i in range(0, len(digits), 4)]
+
+
+def compare_chinese_name_and_codes(name: str, codes: list[str] | None) -> str:
+    candidates = chinese_commercial_code_candidates(name)
+    if candidates is None:
+        return "無法核對（姓名含電碼表未收錄字元）"
+    if codes is None:
+        return "無法核對（未能完整辨識卡面電碼）"
+    if len(codes) != len(name):
+        return "不一致（卡面電碼數量與姓名字數不符）"
+    if codes in candidates:
+        return "一致"
+
+    decoded_names = []
+    for encoding in ("mainland", "taiwan"):
+        try:
+            decoded_name = zhtelecode.to_unicode(codes, encoding=encoding)
+        except LookupError:
+            continue
+        if decoded_name not in decoded_names:
+            decoded_names.append(decoded_name)
+    if decoded_names:
+        return f"不一致（卡面電碼解碼為：{'／'.join(decoded_names)}）"
+    return "不一致（卡面電碼無法解碼）"
 
 
 def normalize_english_name(value: str) -> str:
@@ -551,6 +609,90 @@ class MainWindow(QMainWindow):
                         "value": text_value,
                     }
                 )
+
+            chinese_name = next(
+                (
+                    row["value"]
+                    for row in rows
+                    if row["class_id"] == 1 and row["value"]
+                ),
+                "",
+            )
+            if chinese_name:
+                rows.append(
+                    {
+                        "field_title": "姓名推算電碼",
+                        "class_id": "name_code",
+                        "class_name": "commercial_code_from_name",
+                        "score": None,
+                        "value": to_chinese_commercial_code(chinese_name),
+                    }
+                )
+
+                card_codes = None
+                if dob_box:
+                    dx1, dy1, dx2, dy2 = dob_box
+                    w_dob = dx2 - dx1
+                    h_dob = dy2 - dy1
+                    code_x1 = max(0, int(dx1))
+                    code_y1 = max(0, int(dy1 - h_dob * 2.6))
+                    code_x2 = min(img_w, int(dx1 + w_dob * 2.15))
+                    code_y2 = min(img_h, int(dy1 - h_dob * 0.8))
+
+                    if code_x2 > code_x1 and code_y2 > code_y1:
+                        draw.rectangle(
+                            [(code_x1, code_y1), (code_x2, code_y2)],
+                            outline=(0, 128, 255),
+                            width=2,
+                        )
+                        crop_code = base_img.crop(
+                            (code_x1, code_y1, code_x2, code_y2)
+                        )
+                        crop_code_np = np.array(crop_code)
+                        crop_code_np = cv2.resize(
+                            crop_code_np,
+                            None,
+                            fx=2,
+                            fy=2,
+                            interpolation=cv2.INTER_CUBIC,
+                        )
+                        code_text = self._run_ocr_on_crop(crop_code_np)
+                        card_codes = parse_chinese_commercial_codes(
+                            code_text, len(chinese_name)
+                        )
+
+                if dob_box:
+                    code_display = (
+                        " ".join(card_codes)
+                        if card_codes
+                        else "未能完整辨識卡面電碼"
+                    )
+                    comparison = compare_chinese_name_and_codes(
+                        chinese_name, card_codes
+                    )
+                else:
+                    code_display = "未能定位卡面電碼"
+                    comparison = "無法核對（未能定位卡面電碼區域）"
+
+                rows.extend(
+                    [
+                        {
+                            "field_title": "卡面電碼 OCR",
+                            "class_id": "card_code",
+                            "class_name": "commercial_code_from_card",
+                            "score": None,
+                            "value": code_display,
+                        },
+                        {
+                            "field_title": "電碼／姓名比對",
+                            "class_id": "comparison",
+                            "class_name": "commercial_code_name_comparison",
+                            "score": None,
+                            "value": comparison,
+                        },
+                    ]
+                )
+
             if dob_box:
                 dx1, dy1, dx2, dy2 = dob_box
                 w_dob = dx2 - dx1
@@ -608,7 +750,8 @@ class MainWindow(QMainWindow):
             self.table.setItem(row_idx, 0, QTableWidgetItem(str(b["field_title"])))
             self.table.setItem(row_idx, 1, QTableWidgetItem(str(b["class_id"])))
             self.table.setItem(row_idx, 2, QTableWidgetItem(str(b["class_name"])))
-            self.table.setItem(row_idx, 3, QTableWidgetItem(f"{b['score']:.3f}"))
+            score = "-" if b["score"] is None else f"{b['score']:.3f}"
+            self.table.setItem(row_idx, 3, QTableWidgetItem(score))
 
             value_item = QTableWidgetItem(b["value"] or "")
 
@@ -686,6 +829,9 @@ class MainWindow(QMainWindow):
                 pass
         display_order = [
             (1, "中文姓名\t\t"),
+            ("name_code", "姓名推算電碼\t\t"),
+            ("card_code", "卡面商用電碼\t\t"),
+            ("comparison", "電碼／姓名比對\t\t"),
             (2, "英文姓名\t\t"),
             (7, "身份證號碼\t\t"),
             ("resident_status", "居民身份\t\t"),

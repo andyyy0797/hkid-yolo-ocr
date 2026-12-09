@@ -45,6 +45,7 @@ The system supports recognition of the following fields and adopts specific reco
 | :--- | :--- | :--- |
 | **HKID Title** | YOLO + OCR | Extract the document title, for example, "HONG KONG PERMANENT IDENTITY CARD" |
 | **Chinese Name** | YOLO + OCR | Automatically remove extra spaces |
+| **Chinese Commercial Code** | Name conversion + OCR | Derives codes from the name and cross-checks OCR of the printed codes; omitted when no Chinese name is present |
 | **English Name** | YOLO + OCR | Formatted as `SURNAME, Given Names` |
 | **ID Number** | YOLO + OCR | Includes the check digit in brackets and performs Check Digit validation |
 | **Date of Birth** | YOLO + OCR | Used for age calculation |
@@ -56,6 +57,8 @@ The system supports recognition of the following fields and adopts specific reco
 | **HKID Type** | Logical Inference | Judged based on residential status and number of asterisks (e.g., Permanent Resident with one asterisk is a Child ID) |
 | **Right of Abode** | Logical Inference | Parses `A`, `R`, `C`, `U` codes in the symbols |
 | **Place of Birth** | Logical Inference | Parses `Z`, `X`, `W`, `O` codes in the symbols |
+
+**Limitation:** The printed commercial-code region is currently estimated from the detected date-of-birth box rather than detected by a separate YOLO class. Rotation, cropping, or layout shifts may cause the code to be missed or misread. Check that the blue box covers the code and manually verify the cross-check result.
 
 ## 🛠️ Other Features
 
@@ -83,7 +86,7 @@ This project uses [`uv`](https://github.com/astral-sh/uv) as the Python project 
 If your operating system does not have `uv` installed, please refer to the official documentation.
 
 ### 1. Clone
-- ``git clone https://github.com/swpotatoandy/hkid-yolo-ocr.git``
+- ``git clone https://github.com/andyyy0797/hkid-yolo-ocr.git``
 - ``cd hkid-yolo-ocr``
 
 ### 2. Install Dependencies
@@ -120,8 +123,7 @@ Example 6: Overseas-issued Adult Hong Kong Permanent Identity Card
 ## 🚧 Roadmap
 
 1. Enable the program to distinguish whether an ID card contains the holder's photograph, thus differentiating between a Minor ID card and a Hong Kong Permanent ID card issued overseas.
-2. Retrain the YOLO model to label the Chinese commercial code portion, thereby improving the accuracy of extracting the holder's Chinese name by decoding the code.
-3. Allow users to choose whether to upload images of both the front and back of the ID card simultaneously, and separately train a YOLO model applicable to the back of the ID card, thus addressing the current limitation of not being able to distinguish the age range of non-permanent resident ID card holders.
+2. Allow users to choose whether to upload images of both the front and back of the ID card simultaneously, and separately train a YOLO model applicable to the back of the ID card, thus addressing the current limitation of not being able to distinguish the age range of non-permanent resident ID card holders.
 
 ## ⚠️ Disclaimer and Legal Notice
 
@@ -154,6 +156,11 @@ Thanks to the contribution of the open source community, this project can be dev
 
 - Official License: Apache License 2.0
 - Original Project: https://huggingface.co/datasets/Daniellau119/trad_chineseHKOCR
+
+### 🔹 zhtelecode
+
+- Official License: MIT License
+- Original Project: https://github.com/charlessimpson/zhtelecode
 
 ---
 *Last Updated: 2025-12-11*
