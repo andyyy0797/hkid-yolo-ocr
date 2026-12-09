@@ -135,7 +135,11 @@ Example 6: Overseas-issued Adult Hong Kong Permanent Identity Card
 
 ## 📃 License
 
-This project is released under the MIT License. You are free to use, modify, and redistribute the source code of this project, including for commercial purposes, provided that the license statement is retained. For detailed license terms, please refer to the [LICENSE](LICENSE) file in this repository.
+## 📃 License
+
+The original source code authored in this repository (such as `hkid_yolo_qt.py` and associated logic scripts) is licensed under the **MIT License**. Please refer to the [LICENSE](LICENSE) file for full details.
+
+**Note**: This project relies on the **Ultralytics YOLOv11** framework, and the fine-tuned model weights (`.pt`) located in the `models/yolo/` directory are derived from Ultralytics pretrained models. Both are subject to the **AGPL-3.0 License**. If any third party intends to distribute or use this project (including the YOLO models) for proprietary or commercial purposes, they must comply with the AGPL-3.0 terms or obtain an Enterprise License directly from Ultralytics.
 
 ## 📌 Third-Party Licenses
 
