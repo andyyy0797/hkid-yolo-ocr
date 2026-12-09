@@ -81,7 +81,7 @@
 如果閣下的操作系統尚未安裝 `uv`，可參照相關官方文件。
 
 ### 1. Clone
-- ``git clone https://github.com/swpotatoandy/hkid-yolo-ocr.git``
+- ``git clone https://github.com/andyyy097/hkid-yolo-ocr.git``
 - ``cd hkid-yolo-ocr``
 
 ### 2. 安裝 Dependencies
