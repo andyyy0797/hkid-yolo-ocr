@@ -131,8 +131,6 @@
 
 ## 📃 授權
 
-## 📃 授權 (License)
-
 本倉庫中由作者原創之程式（如 `hkid_yolo_qt.py` 及相關邏輯腳本）基於 **MIT License** 授權發佈，詳細條款請參閱 [LICENSE](LICENSE) 文件。
 
 **注意**：本專案依賴 **Ultralytics YOLOv11** 框架，且 `models/yolo/` 目錄下之微調模型權重（`.pt`）衍生自 Ultralytics 預訓練模型，上述部分均受 **AGPL-3.0 License** 約束。若第三方擬將本專案（包含 YOLO 模型）用於分發或商業閉源用途，必須遵守 AGPL-3.0 條款或向 Ultralytics 取得商業授權。
